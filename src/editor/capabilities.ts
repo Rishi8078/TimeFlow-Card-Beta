@@ -137,7 +137,9 @@ export function getStyle(config: CardConfig | null | undefined): StyleName {
 }
 
 export function getCapabilities(config: CardConfig | null | undefined): StyleCapabilities {
-  return STYLE_CAPABILITIES[getStyle(config)];
+  const caps = STYLE_CAPABILITIES[getStyle(config)];
+  // A list drawn in the gridy look reads the dot grid settings for every row.
+  return getStyle(config) === 'listy' && config?.row_style === 'gridy' ? { ...caps, dotGrid: true } : caps;
 }
 
 /**

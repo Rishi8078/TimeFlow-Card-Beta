@@ -25,7 +25,7 @@ execFileSync(
 const { computeSchema, styleSchema,
         computeDiscoverySchema: computeDiscoverySchemaRef } =
   require(path.join(outDir, 'editor', 'schema.js'));
-const { getSourceType, getStyle, STYLE_CAPABILITIES, availableSources, applySource, resolveSource } =
+const { getSourceType, getStyle, getCapabilities, STYLE_CAPABILITIES, availableSources, applySource, resolveSource } =
   require(path.join(outDir, 'editor', 'capabilities.js'));
 const { computeLabel, computeHelper } = require(path.join(outDir, 'editor', 'labels.js'));
 
@@ -799,6 +799,16 @@ const dateCfg = (extra = {}) => ({ type: 'custom:timeflow-card-beta', target_dat
   check('Labels: every field in every schema resolves a label',
     unlabelled.size === 0, [...unlabelled].join(', ') || 'all labelled');
 }
+
+// ── Listy row styles ────────────────────────────────────────────────────────
+
+check('Row style: a gridy list shows the dot grid settings',
+  getCapabilities({ style: 'listy', row_style: 'gridy' }).dotGrid === true);
+check('Row style: other lists do not',
+  getCapabilities({ style: 'listy' }).dotGrid === false
+    && getCapabilities({ style: 'listy', row_style: 'eventy' }).dotGrid === false);
+check('Row style: the shared capability table is left untouched',
+  STYLE_CAPABILITIES.listy.dotGrid === false);
 
 // ── Summary ─────────────────────────────────────────────────────────────────
 

@@ -845,9 +845,9 @@ export class TimeFlowCardBeta extends LitElement {
         opacity: 0.45;
       }
 
-      /* ── Listy with timer_controls: time pill, chevron, buttons ────
+      /* ── Listy with timer_controls: time pill and buttons ────────────
          The row becomes a column: the usual chip and text on top with the
-         time as a pill, and for a timer the card can act on, a chevron that
+         time as a pill, and for a timer the card can act on, tapping the row
          opens the buttons underneath. Colours come from the same row tokens
          as above, so it follows the theme the same way. */
       .listy-row.has-controls {
@@ -894,18 +894,6 @@ export class TimeFlowCardBeta extends LitElement {
         opacity: 0.55;
       }
 
-      .listy-row-chevron {
-        flex-shrink: 0;
-        margin-left: 8px;
-        --mdc-icon-size: 22px;
-        color: var(--secondary-text-color, #9ca3af);
-        transition: transform 0.2s ease;
-      }
-
-      .listy-row.expanded .listy-row-chevron {
-        transform: rotate(90deg);
-      }
-
       .listy-controls {
         display: grid;
         grid-auto-flow: column;
@@ -950,12 +938,6 @@ export class TimeFlowCardBeta extends LitElement {
         color: var(--error-color, #ef4444);
         background: color-mix(in srgb, var(--error-color, #ef4444) 8%, transparent);
         border-color: color-mix(in srgb, var(--error-color, #ef4444) 18%, transparent);
-      }
-
-      @media (prefers-reduced-motion: reduce) {
-        .listy-row-chevron {
-          transition: none;
-        }
       }
 
       /* ── Listy: what a finished row does to get noticed ────────────
@@ -2124,8 +2106,8 @@ export class TimeFlowCardBeta extends LitElement {
 
   /**
    * A timer row in a `timer_controls` list: the time as a pill, and for a
-   * timer the card can act on, a chevron that opens +5 min, -5 min, pause and
-   * cancel underneath.
+   * timer the card can act on, a tap on the row opens +5 min, -5 min, pause
+   * and cancel underneath.
    *
    * The row stops its pointer and key events from reaching ha-card, whose
    * tap action would otherwise fire on every button press.
@@ -2186,7 +2168,6 @@ export class TimeFlowCardBeta extends LitElement {
           </div>
 
           <span class="listy-row-pill" style="${pillStyles}">${this._formatPillTime(row.remaining ?? 0)}</span>
-          ${controls ? html`<ha-icon class="listy-row-chevron" icon="mdi:chevron-right"></ha-icon>` : nothing}
         </div>
 
         ${expanded && controls ? this._renderListyControls(row, controls) : nothing}

@@ -15,6 +15,7 @@ import { createActionHandler, createHandleAction } from '../utils/action-handler
 import { getLocalizedEventyLabel, parseSecondsToUnits } from '../utils/TimeUtils';
 import '../utils/ErrorDisplay';
 import { CountdownScheduler, WakePlan, IDLE_WAKE_CAP_MS } from '../utils/CountdownScheduler';
+import { Snowfall } from '../utils/Snowfall';
 import { combineCountdownEntries, countdownEntriesEqual, parseCountdownTemplate } from '../utils/CountdownTemplate';
 
 // Minimal-square defaults. The style is designed around a thick ring with a
@@ -154,6 +155,17 @@ export class TimeFlowCardBeta extends LitElement {
     return css`
       :host([hidden]) {
         display: none;
+      }
+
+      /* snow: true. Drawn over the card, never in the way of a tap. */
+      .timeflow-snow {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        border-radius: inherit;
+        pointer-events: none;
+        z-index: 1;
       }
       :host {
         display: block;
@@ -1199,6 +1211,7 @@ export class TimeFlowCardBeta extends LitElement {
     if (this._initialized) {
       this._startCountdownUpdates();
     }
+    if (this.hasUpdated) this._syncSnow();
   }
 
   // Cleanup on disconnect - unsubscribe from all WebSocket connections
@@ -1208,9 +1221,27 @@ export class TimeFlowCardBeta extends LitElement {
     // Disconnect template service - saves cache and unsubscribes
     this.templateService.disconnect();
     TimerListService.unlisten(this._onTimerListChange);
+    this._snow?.stop();
+    this._snow = null;
+  }
+
+  /**
+   * snow: true lays the snow canvas over whichever ha-card the style drew.
+   * It follows the card: a style change draws a new ha-card, so the old snow
+   * stops and new snow starts on the new one.
+   */
+  private _snow: Snowfall | null = null;
+  private _syncSnow(): void {
+    const card = this.config?.snow ? this.renderRoot.querySelector<HTMLElement>('ha-card') : null;
+    if (this._snow && this._snow.host !== card) {
+      this._snow.stop();
+      this._snow = null;
+    }
+    if (card && !this._snow) this._snow = new Snowfall(card);
   }
 
   updated(changedProperties: Map<string | number | symbol, unknown>): void {
+    this._syncSnow();
     if (changedProperties.has('config')) {
       // Reflect the active style onto the host so layout CSS (e.g. filling the
       // full grid-slot height for minimal-square) can target it reliably without

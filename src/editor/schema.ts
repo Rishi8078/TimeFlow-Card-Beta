@@ -395,6 +395,7 @@ function appearanceSection(caps: StyleCapabilities): FormSchema[] {
   schema.push(
     templatable('background_color', { text: {} }),
     templatable('text_color', { text: {} }),
+    { name: 'snow', selector: { boolean: {} } },
   );
 
   return [{

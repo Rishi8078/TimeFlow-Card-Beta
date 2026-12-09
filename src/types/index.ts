@@ -301,6 +301,7 @@ export interface CardConfig {
 
   // Completion behavior
   expired_animation?: boolean;
+  snow?: boolean;             // Falling snow that piles up along the bottom of the card
   expired_text?: string;
 
 

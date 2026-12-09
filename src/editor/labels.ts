@@ -23,6 +23,7 @@ export const FIELD_LABELS: Record<string, string> = {
   'show_count': 'Row Count Badge',
   'countdown_style': 'Countdown Style',
   'timer_controls': 'Timer Controls',
+  'snow': 'Snow',
   'expired_row_animation': 'Finished Row Animation',
   'alexa_icon': 'Icon',
   'alexa_color': 'Icon Colour',

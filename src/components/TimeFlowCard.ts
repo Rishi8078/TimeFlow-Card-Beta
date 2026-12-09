@@ -1637,7 +1637,7 @@ export class TimeFlowCardBeta extends LitElement {
     // The pill shows seconds, so in that look the remaining time is part of
     // what is drawn. Otherwise it is not, and leaving it out keeps a list that
     // hides seconds from repainting every second.
-    const pills = this._resolvedConfig.row_style === 'pill';
+    const pills = this._resolvedConfig.countdown_style === 'pill';
     return this._listRows
       .map((row) => [
         row.key, row.kind, row.title, row.subtitle, Math.round(row.progress), row.state, row.icon,
@@ -1711,7 +1711,7 @@ export class TimeFlowCardBeta extends LitElement {
 
       // The pill already shows the time, so the second line says where the
       // timer is, and whether it is paused.
-      if (config.row_style === 'pill') {
+      if (config.countdown_style === 'pill') {
         const paused = timer.isPaused ? (this._localize ? this._localize('timer.paused') : 'Paused') : '';
         const device = timer.deviceName && timer.deviceName !== title ? timer.deviceName : '';
         subtitle = [paused, device].filter(Boolean).join(' · ') || subtitle;
@@ -2144,7 +2144,7 @@ export class TimeFlowCardBeta extends LitElement {
 
   private _renderListyRow(row: ListRow): TemplateResult {
     // The pill needs a time to show, so pinned date rows keep the ring.
-    const rowStyle = this._resolvedConfig.row_style;
+    const rowStyle = this._resolvedConfig.countdown_style;
     const look: ListyLook = rowStyle === 'eventy'
       ? 'eventy'
       : (rowStyle === 'pill' && row.remaining !== undefined ? 'pill' : 'ring');
@@ -2636,7 +2636,7 @@ export class TimeFlowCardBeta extends LitElement {
   /**
    * The inside of an eventy card: icon, title and subtitle, and the one big
    * number with its unit. The eventy card draws it once inside its ha-card;
-   * a list with row_style: eventy draws it once per row.
+   * a list with countdown_style: eventy draws it once per row.
    */
   private _renderEventyParts(parts: {
     icon?: string;

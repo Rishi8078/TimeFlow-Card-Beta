@@ -346,7 +346,7 @@ function discoverySection(caps: StyleCapabilities): FormSchema[] {
       ],
     },
     {
-      name: 'row_style',
+      name: 'countdown_style',
       selector: {
         select: {
           mode: 'dropdown',

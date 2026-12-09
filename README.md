@@ -85,12 +85,60 @@ Each entry takes `target_date`, `creation_date`, `count_up_goal_date`,
 and `progress_color`. Pinned entries always render; `max_timers` caps only the
 discovered timers.
 
+### Countdown styles
+
+`countdown_style` sets how every row in the list is drawn. **Countdown Style** in the
+visual editor sets the same thing. Every style keeps the same row height, icon
+and text sizes, so you can switch between them without the card changing size.
+
+| `countdown_style` | Each row shows |
+|-------------------|----------------|
+| `default`         | Icon, title and status, and a progress ring on the right |
+| `pill`            | The time left in a pill (`04:12`), with the timer's name and device on the left |
+| `eventy`          | The big number and unit of the eventy style on the right (`14 MINS`, `95 DAYS`) |
+
+```yaml
+type: custom:timeflow-card-beta
+style: listy
+title: Timers
+auto_discover_voice_satellite: true
+countdown_style: eventy
+```
+
+With `pill`, only timer rows get a pill. Pinned date countdowns keep their ring.
+
+### Timer controls
+
+Set `timer_controls: true` (**Timer Controls** in the editor). Tapping a timer
+row then opens **+5 min**, **-5 min**, **Pause / Resume** and **Cancel**
+underneath it. Tap the row again to close them. The controls work with every
+row style.
+
+```yaml
+type: custom:timeflow-card-beta
+style: listy
+title: Timers
+auto_discover_voice_satellite: true
+countdown_style: pill
+timer_controls: true
+```
+
+- Controls only work on timers from Home Assistant's `timer_list` entities
+  (Home Assistant 2026.12 or newer), such as Voice PE and other ESPHome
+  satellites. Alexa, Google Home, Voice Satellite, `timer.*` and pinned rows have
+  no controls and keep the card's normal tap action.
+- Each button only appears if the device supports it.
+- **-5 min** is turned off with five minutes or less left, so it never ends a
+  timer by accident.
+
 ### Options
 
 | Option                 | Type    | Default   | Description                                                            |
 |------------------------|---------|-----------|------------------------------------------------------------------------|
 | `max_timers`           | number  | `5`       | Timer rows before the list is truncated (1–20)                          |
 | `countdowns`           | list    | `[]`      | Countdowns pinned into the list                                         |
+| `countdown_style`      | string  | `default` | How rows are drawn: `default`, `pill` or `eventy`                       |
+| `timer_controls`       | boolean | `false`   | Tap a `timer_list` row for +5 min, -5 min, Pause / Resume and Cancel    |
 | `alexa_icon`           | string  | `mdi:amazon-alexa` | Icon for Alexa rows                                            |
 | `google_icon`          | string  | `mdi:google-home`  | Icon for Google Home rows                                      |
 | `timer_icon`           | string  | `mdi:timer-outline` | Icon for standard `timer.*` rows                              |

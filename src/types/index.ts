@@ -162,7 +162,7 @@ export interface ListRow {
   background?: string;
   textColor?: string;
   ringColor?: string;
-  remaining?: number;        // Seconds left, set on timer rows only; drawn as a pill when timer_controls is on
+  remaining?: number;        // Seconds left, set on timer rows only; drawn as a pill with row_style: pill
   controls?: ListRowControls; // Set only on rows whose timer the card can act on
 }
 
@@ -204,7 +204,8 @@ export interface CardConfig {
   // Multi-timer list ('listy' style)
   max_timers?: number;            // Timer rows to draw before the list is truncated (default 5)
   show_count?: boolean;           // Row-count badge in the list header (default true)
-  timer_controls?: boolean;       // Rows show their time as a pill and expand to +5 min, -5 min, pause and cancel where the timer allows it (default false)
+  row_style?: 'default' | 'pill'; // How each row is drawn: 'default' = progress ring, 'pill' = time in a pill with left-aligned text
+  timer_controls?: boolean;       // Tapping a timer row opens +5 min, -5 min, pause and cancel where the timer allows it (default false)
   expired_row_animation?: 'none' | 'swing' | 'pulse' | 'shake' | 'hop'; // How a finished row asks to be noticed (default none)
   countdowns?: ListEntryConfig[]; // Countdown entries pinned to the list, alongside any discovered timers
   countdowns_template?: string;   // Home Assistant template returning a JSON array of pinned countdown entries

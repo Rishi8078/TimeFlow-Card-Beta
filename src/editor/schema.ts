@@ -346,6 +346,18 @@ function discoverySection(caps: StyleCapabilities): FormSchema[] {
       ],
     },
     {
+      name: 'row_style',
+      selector: {
+        select: {
+          mode: 'dropdown',
+          options: [
+            { value: 'default', label: 'Default' },
+            { value: 'pill', label: 'Pill' },
+          ],
+        },
+      },
+    },
+    {
       name: 'expired_row_animation',
       selector: {
         select: {

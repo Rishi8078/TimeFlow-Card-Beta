@@ -845,15 +845,18 @@ export class TimeFlowCardBeta extends LitElement {
         opacity: 0.45;
       }
 
-      /* ── Listy with timer_controls: time pill and buttons ────────────
-         The row becomes a column: the usual chip and text on top with the
-         time as a pill, and for a timer the card can act on, tapping the row
-         opens the buttons underneath. Colours come from the same row tokens
-         as above, so it follows the theme the same way. */
-      .listy-row.has-controls {
+      /* ── Listy head rows: the pill look, and timer controls ────────
+         The row becomes a column: chip, text and the ring or time pill on
+         top, and for a timer the card can act on, tapping the row opens the
+         buttons underneath. Colours come from the same row tokens as above,
+         so it follows the theme the same way. */
+      .listy-row.has-head {
         flex-direction: column;
         align-items: stretch;
-        padding: 12px 14px 12px 12px;
+      }
+
+      .listy-row.is-pill {
+        padding-right: 14px;
       }
 
       .listy-row-head {
@@ -874,7 +877,7 @@ export class TimeFlowCardBeta extends LitElement {
         box-shadow: 0 0 0 2px var(--primary-color, #03a9f4);
       }
 
-      .listy-row.has-controls .listy-row-text {
+      .listy-row.is-pill .listy-row-text {
         text-align: left;
       }
 
@@ -888,6 +891,18 @@ export class TimeFlowCardBeta extends LitElement {
         font-weight: 700;
         letter-spacing: 0.2px;
         font-variant-numeric: tabular-nums;
+      }
+
+      /* Digits have no descenders, so centring the font's line box leaves
+         them about 1px high. Trimming the box to cap height and baseline
+         centres the digits themselves, at the same pill height. Browsers
+         without text-box keep the plain padding above. */
+      @supports (text-box: trim-both cap alphabetic) {
+        .listy-row-pill {
+          padding: 11px 13px;
+          line-height: 1;
+          text-box: trim-both cap alphabetic;
+        }
       }
 
       .listy-row.paused .listy-row-pill {
@@ -1573,10 +1588,10 @@ export class TimeFlowCardBeta extends LitElement {
    * to whole percent because a ring 42px across cannot show finer than that.
    */
   private _computeListSignature(_compact: boolean): string {
-    // The pill shows seconds, so with controls on the remaining time is part of
-    // what is drawn. Without them it is not, and leaving it out keeps a list
-    // that hides seconds from repainting every second.
-    const pills = this._resolvedConfig.timer_controls === true;
+    // The pill shows seconds, so in that look the remaining time is part of
+    // what is drawn. Otherwise it is not, and leaving it out keeps a list that
+    // hides seconds from repainting every second.
+    const pills = this._resolvedConfig.row_style === 'pill';
     return this._listRows
       .map((row) => [
         row.key, row.kind, row.title, row.subtitle, Math.round(row.progress), row.state, row.icon,
@@ -1648,9 +1663,9 @@ export class TimeFlowCardBeta extends LitElement {
             compact
           );
 
-      // With controls the pill already shows the time, so the second line
-      // says where the timer is, and whether it is paused.
-      if (config.timer_controls) {
+      // The pill already shows the time, so the second line says where the
+      // timer is, and whether it is paused.
+      if (config.row_style === 'pill') {
         const paused = timer.isPaused ? (this._localize ? this._localize('timer.paused') : 'Paused') : '';
         const device = timer.deviceName && timer.deviceName !== title ? timer.deviceName : '';
         subtitle = [paused, device].filter(Boolean).join(' · ') || subtitle;
@@ -2070,8 +2085,11 @@ export class TimeFlowCardBeta extends LitElement {
   }
 
   private _renderListyRow(row: ListRow): TemplateResult {
-    if (this._resolvedConfig.timer_controls && row.remaining !== undefined) {
-      return this._renderListyControlRow(row);
+    // The pill needs a time to show, so pinned date rows keep the ring.
+    const pill = this._resolvedConfig.row_style === 'pill' && row.remaining !== undefined;
+    const controls = this._resolvedConfig.timer_controls ? row.controls : undefined;
+    if (pill || controls) {
+      return this._renderListyHeadRow(row, pill, controls);
     }
 
     const rowStyles = [
@@ -2105,15 +2123,15 @@ export class TimeFlowCardBeta extends LitElement {
   }
 
   /**
-   * A timer row in a `timer_controls` list: the time as a pill, and for a
-   * timer the card can act on, a tap on the row opens +5 min, -5 min, pause
-   * and cancel underneath.
+   * A row drawn as a head with room underneath: used by the pill look, and by
+   * any row whose timer the card can act on. The head ends in the time pill or
+   * the ring, whichever look is set; with controls, tapping it opens
+   * +5 min, -5 min, pause and cancel below.
    *
-   * The row stops its pointer and key events from reaching ha-card, whose
-   * tap action would otherwise fire on every button press.
+   * With controls the row stops its pointer and key events from reaching
+   * ha-card, whose tap action would otherwise fire on every button press.
    */
-  private _renderListyControlRow(row: ListRow): TemplateResult {
-    const controls = row.controls;
+  private _renderListyHeadRow(row: ListRow, pill: boolean, controls?: ListRowControls): TemplateResult {
     const expanded = !!controls && this._expandedRowKey === row.key;
     const rowStyles = [
       ...(row.background ? [`background: ${row.background}`] : []),
@@ -2129,7 +2147,7 @@ export class TimeFlowCardBeta extends LitElement {
 
     return html`
       <div
-        class="listy-row has-controls ${row.state} ${this._expiredRowAnimation(row)} ${row.textColor ? 'has-text-color' : ''} ${expanded ? 'expanded' : ''}"
+        class="listy-row has-head ${pill ? 'is-pill' : ''} ${row.state} ${this._expiredRowAnimation(row)} ${row.textColor ? 'has-text-color' : ''} ${expanded ? 'expanded' : ''}"
         style="${rowStyles}"
         @click=${controls ? this._swallow : nothing}
         @mousedown=${controls ? this._swallow : nothing}
@@ -2167,7 +2185,9 @@ export class TimeFlowCardBeta extends LitElement {
             <span class="listy-row-subtitle">${row.subtitle}</span>
           </div>
 
-          <span class="listy-row-pill" style="${pillStyles}">${this._formatPillTime(row.remaining ?? 0)}</span>
+          ${pill
+            ? html`<span class="listy-row-pill" style="${pillStyles}">${this._formatPillTime(row.remaining ?? 0)}</span>`
+            : this._renderListyRing(row)}
         </div>
 
         ${expanded && controls ? this._renderListyControls(row, controls) : nothing}

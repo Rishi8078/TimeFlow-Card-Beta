@@ -21,6 +21,7 @@ export const FIELD_LABELS: Record<string, string> = {
   'max_timers': 'Maximum Timers Shown',
   'countdowns_template': 'Dynamic Countdowns',
   'show_count': 'Row Count Badge',
+  'row_style': 'Row Style',
   'timer_controls': 'Timer Controls',
   'expired_row_animation': 'Finished Row Animation',
   'alexa_icon': 'Icon',

@@ -353,6 +353,7 @@ function discoverySection(caps: StyleCapabilities): FormSchema[] {
           options: [
             { value: 'default', label: 'Default' },
             { value: 'pill', label: 'Pill' },
+            { value: 'eventy', label: 'Eventy' },
           ],
         },
       },

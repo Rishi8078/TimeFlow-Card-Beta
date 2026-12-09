@@ -25,7 +25,7 @@ execFileSync(
   { cwd: repoRoot, stdio: 'pipe' }
 );
 const { TimerEntityService } = require(path.join(outDir, 'services', 'Timer.js'));
-const { CountdownService } = require(path.join(outDir, 'services', 'CountdownService.js'));
+const { CountdownService, primaryDisplayUnit } = require(path.join(outDir, 'services', 'CountdownService.js'));
 const { ConfigValidator } = require(path.join(outDir, 'utils', 'ConfigValidator.js'));
 const { DateParser } = require(path.join(outDir, 'utils', 'DateParser.js'));
 const {
@@ -746,6 +746,21 @@ function hassWith(states) {
   check('Name toggle: off, a Google timer',
     sub({ isGoogleTimer: true, isActive: true, isPaused: false, remaining: 60, duration: 60, progress: 0,
       finishesAt: null, userDefinedLabel: 'Eggs' }, false) === 'timer.remaining');
+}
+
+// ── Eventy rows: the one big number ─────────────────────────────────────────
+
+{
+  const zero = { years: 0, months: 0, weeks: 0, days: 0, hours: 0, minutes: 0, seconds: 0, total: 0 };
+  const pick = (parts, config = {}) => primaryDisplayUnit({ ...zero, ...parts }, config);
+  const timer = pick({ minutes: 4, seconds: 32, total: 272000 });
+  check('Big number: a 4m 32s timer reads 4 minutes', timer.value === 4 && timer.unit === 'minute', JSON.stringify(timer));
+  const event = pick({ months: 2, days: 3, total: 1 });
+  check('Big number: the largest unit wins', event.value === 2 && event.unit === 'month', JSON.stringify(event));
+  const noMonths = pick({ months: 2, days: 3, total: 1 }, { show_months: false });
+  check('Big number: a hidden unit is skipped', noMonths.value === 3 && noMonths.unit === 'day', JSON.stringify(noMonths));
+  const done = pick({});
+  check('Big number: nothing left reads 0 seconds', done.value === 0 && done.unit === 'second', JSON.stringify(done));
 }
 
 // ── Summary ─────────────────────────────────────────────────────────────────

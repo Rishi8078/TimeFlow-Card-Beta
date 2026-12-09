@@ -7,12 +7,12 @@ import { DateParser } from '../utils/DateParser';
 import { ConfigValidator, ValidationResult, ValidationError } from '../utils/ConfigValidator';
 import { TemplateService } from '../services/TemplateService';
 import { TimerListService, TIMER_LIST_FEATURE } from '../services/TimerList';
-import { CountdownService } from '../services/CountdownService';
+import { CountdownService, primaryDisplayUnit } from '../services/CountdownService';
 import { StyleManager } from '../utils/StyleManager';
 import { setupLocalize, LocalizeFunction } from '../utils/localize';
 import { HomeAssistant, CountdownState, CardConfig, ActionHandlerEvent, ListRow, ListRowKind, ListRowControls, ListEntryConfig } from '../types/index';
 import { createActionHandler, createHandleAction } from '../utils/action-handler';
-import { getLocalizedEventyLabel } from '../utils/TimeUtils';
+import { getLocalizedEventyLabel, parseSecondsToUnits } from '../utils/TimeUtils';
 import '../utils/ErrorDisplay';
 import { CountdownScheduler, WakePlan, IDLE_WAKE_CAP_MS } from '../utils/CountdownScheduler';
 import { combineCountdownEntries, countdownEntriesEqual, parseCountdownTemplate } from '../utils/CountdownTemplate';
@@ -45,6 +45,9 @@ const GRID_DOT_MAX = 200;
 const GRID_ROW_MAX = 50;
 const GRID_DOT_SIZE_DEFAULT = 10;
 const GRID_DOT_SIZE_MIN = 4;
+
+// How a listy row is drawn: the ring (default), the time pill, or the eventy body.
+type ListyLook = 'ring' | 'pill' | 'eventy';
 
 // How far +/- moves a timer from a timer_controls row.
 const LISTY_CONTROL_STEP_SECONDS = 300;
@@ -881,6 +884,25 @@ export class TimeFlowCardBeta extends LitElement {
         text-align: left;
       }
 
+      /* The eventy look draws the eventy card's own body inside the row, so
+         the row gives up its padding to the body's. */
+      .listy-row.is-eventy {
+        padding: 0;
+      }
+
+      .listy-row.is-eventy .card-content-list {
+        box-sizing: border-box;
+        width: 100%;
+      }
+
+      .listy-row.is-eventy .listy-controls {
+        margin: 0 14px 14px;
+      }
+
+      .listy-row.paused.is-eventy .card-content-list {
+        opacity: 0.55;
+      }
+
       .listy-row-pill {
         flex-shrink: 0;
         padding: 5px 13px;
@@ -994,13 +1016,15 @@ export class TimeFlowCardBeta extends LitElement {
         80% { transform: translateY(0); }
       }
 
-      .listy-row.anim-swing .listy-row-chip ha-icon {
+      .listy-row.anim-swing .listy-row-chip ha-icon,
+      .listy-row.anim-swing .list-icon ha-icon {
         display: inline-block;
         transform-origin: 50% 10%;
         animation: listy-swing 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
       }
 
-      .listy-row.anim-pulse .listy-row-chip ha-icon {
+      .listy-row.anim-pulse .listy-row-chip ha-icon,
+      .listy-row.anim-pulse .list-icon ha-icon {
         display: inline-block;
         transform-origin: center center;
         animation: listy-pulse 1.5s cubic-bezier(0.25, 1, 0.5, 1) infinite;
@@ -1022,7 +1046,9 @@ export class TimeFlowCardBeta extends LitElement {
         /* A row that will not move still has to read as finished: the ring is
            already full and the subtitle already says so. */
         .listy-row.anim-swing .listy-row-chip ha-icon,
+        .listy-row.anim-swing .list-icon ha-icon,
         .listy-row.anim-pulse .listy-row-chip ha-icon,
+        .listy-row.anim-pulse .list-icon ha-icon,
         .listy-row.anim-shake,
         .listy-row.anim-hop {
           animation: none;
@@ -1596,7 +1622,7 @@ export class TimeFlowCardBeta extends LitElement {
       .map((row) => [
         row.key, row.kind, row.title, row.subtitle, Math.round(row.progress), row.state, row.icon,
         row.iconColor, row.iconBackground, row.background, row.textColor, row.ringColor,
-        pills ? row.remaining : '',
+        pills ? row.remaining : '', row.primaryValue, row.primaryUnit,
         row.controls ? `${row.controls.pause}${row.controls.cancel}${row.controls.adjust}` : '',
       ].join('\u0001'))
       .join('\u0002');
@@ -1671,12 +1697,20 @@ export class TimeFlowCardBeta extends LitElement {
         subtitle = [paused, device].filter(Boolean).join(' · ') || subtitle;
       }
 
+      // The big number the eventy look shows, by the same rules as the card.
+      const primary = primaryDisplayUnit(
+        { years: 0, months: 0, weeks: 0, ...parseSecondsToUnits(timer.remaining), total: timer.remaining * 1000 },
+        config
+      );
+
       return {
         key: timer.timerId ?? timer.entityId ?? `timer-${index}`,
         kind,
         title,
         subtitle,
         remaining: timer.remaining,
+        primaryValue: primary.value,
+        primaryUnit: getLocalizedEventyLabel(primary.unit, primary.value, this._localize || undefined),
         controls: this._timerRowControls(timer),
         progress: Math.min(100, Math.max(0, timer.progress)),
         state: timer.finished ? 'finished' : (timer.isPaused ? 'paused' : 'running'),
@@ -1802,11 +1836,13 @@ export class TimeFlowCardBeta extends LitElement {
       let progress = 0;
       let expired = false;
       let remainingMs = 0;
+      let primary = { value: 0, unit: 'second' as Parameters<typeof getLocalizedEventyLabel>[0] };
 
       try {
         await service.updateCountdown(entryConfig, this.hass);
         expired = service.isExpired();
         remainingMs = service.getTimeRemaining().total;
+        primary = service.getPrimaryDisplayUnit(entryConfig);
         progress = await service.calculateProgress(entryConfig, this.hass);
         subtitle = entryConfig.subtitle || service.getSubtitle(
           entryConfig,
@@ -1867,6 +1903,8 @@ export class TimeFlowCardBeta extends LitElement {
         kind,
         title: entryConfig.title || fallbackTitle,
         subtitle,
+        primaryValue: primary.value,
+        primaryUnit: getLocalizedEventyLabel(primary.unit, primary.value, this._localize || undefined),
         progress: Math.min(100, Math.max(0, progress)),
         state,
         icon,
@@ -2086,10 +2124,13 @@ export class TimeFlowCardBeta extends LitElement {
 
   private _renderListyRow(row: ListRow): TemplateResult {
     // The pill needs a time to show, so pinned date rows keep the ring.
-    const pill = this._resolvedConfig.row_style === 'pill' && row.remaining !== undefined;
+    const rowStyle = this._resolvedConfig.row_style;
+    const look: ListyLook = rowStyle === 'eventy'
+      ? 'eventy'
+      : (rowStyle === 'pill' && row.remaining !== undefined ? 'pill' : 'ring');
     const controls = this._resolvedConfig.timer_controls ? row.controls : undefined;
-    if (pill || controls) {
-      return this._renderListyHeadRow(row, pill, controls);
+    if (look !== 'ring' || controls) {
+      return this._renderListyHeadRow(row, look, controls);
     }
 
     const rowStyles = [
@@ -2131,7 +2172,8 @@ export class TimeFlowCardBeta extends LitElement {
    * With controls the row stops its pointer and key events from reaching
    * ha-card, whose tap action would otherwise fire on every button press.
    */
-  private _renderListyHeadRow(row: ListRow, pill: boolean, controls?: ListRowControls): TemplateResult {
+  private _renderListyHeadRow(row: ListRow, look: ListyLook, controls?: ListRowControls): TemplateResult {
+    const pill = look === 'pill';
     const expanded = !!controls && this._expandedRowKey === row.key;
     const rowStyles = [
       ...(row.background ? [`background: ${row.background}`] : []),
@@ -2147,8 +2189,8 @@ export class TimeFlowCardBeta extends LitElement {
 
     return html`
       <div
-        class="listy-row has-head ${pill ? 'is-pill' : ''} ${row.state} ${this._expiredRowAnimation(row)} ${row.textColor ? 'has-text-color' : ''} ${expanded ? 'expanded' : ''}"
-        style="${rowStyles}"
+        class="listy-row has-head is-${look} ${row.state} ${this._expiredRowAnimation(row)} ${row.textColor ? 'has-text-color' : ''} ${expanded ? 'expanded' : ''}"
+        style="${look === 'eventy' && row.textColor ? `${rowStyles}; --timeflow-card-text-color: ${row.textColor}` : rowStyles}"
         @click=${controls ? this._swallow : nothing}
         @mousedown=${controls ? this._swallow : nothing}
         @touchstart=${controls ? this._swallow : nothing}
@@ -2170,24 +2212,36 @@ export class TimeFlowCardBeta extends LitElement {
             }
             : nothing}
         >
-          <div
-            class="listy-row-chip"
-            style="${row.iconBackground ? `background: ${row.iconBackground}` : ''}"
-          >
-            <ha-icon
-              icon="${row.icon}"
-              style="${row.iconColor ? `color: ${row.iconColor}` : ''}"
-            ></ha-icon>
-          </div>
+          ${look === 'eventy'
+            ? html`<div class="card-content-list">${this._renderEventyParts({
+              icon: row.icon,
+              iconColor: row.iconColor || 'var(--primary-color, var(--primary-text-color))',
+              iconBackground: row.iconBackground || 'rgba(var(--rgb-primary-color, 66, 133, 244), 0.15)',
+              title: row.title,
+              subtitle: row.subtitle,
+              value: row.primaryValue ?? 0,
+              unit: row.primaryUnit ?? '',
+            })}</div>`
+            : html`
+              <div
+                class="listy-row-chip"
+                style="${row.iconBackground ? `background: ${row.iconBackground}` : ''}"
+              >
+                <ha-icon
+                  icon="${row.icon}"
+                  style="${row.iconColor ? `color: ${row.iconColor}` : ''}"
+                ></ha-icon>
+              </div>
 
-          <div class="listy-row-text">
-            <span class="listy-row-title">${row.title}</span>
-            <span class="listy-row-subtitle">${row.subtitle}</span>
-          </div>
+              <div class="listy-row-text">
+                <span class="listy-row-title">${row.title}</span>
+                <span class="listy-row-subtitle">${row.subtitle}</span>
+              </div>
 
-          ${pill
-            ? html`<span class="listy-row-pill" style="${pillStyles}">${this._formatPillTime(row.remaining ?? 0)}</span>`
-            : this._renderListyRing(row)}
+              ${pill
+                ? html`<span class="listy-row-pill" style="${pillStyles}">${this._formatPillTime(row.remaining ?? 0)}</span>`
+                : this._renderListyRing(row)}
+            `}
         </div>
 
         ${expanded && controls ? this._renderListyControls(row, controls) : nothing}
@@ -2545,31 +2599,56 @@ export class TimeFlowCardBeta extends LitElement {
         @action=${shouldEnableActions && this.hass ? createHandleAction(this.hass, configWithDefaults) : undefined}
       >
         <div class="card-content-list ${hasHeaderIcon ? '' : 'no-list-icon'}">
-          ${hasHeaderIcon ? html`
-            <div 
-              class="list-icon" 
-              style="background: ${header_icon_background || 'rgba(var(--rgb-primary-color, 66, 133, 244), 0.15)'};"
-            >
-              <ha-icon 
-                icon="${header_icon}"
-                style="color: ${header_icon_color || 'var(--primary-color, var(--primary-text-color))'}"
-              ></ha-icon>
-            </div>
-          ` : ''}
-          
-          <!-- Title & Subtitle -->
-          <div class="list-title-section">
-            <h2 class="list-title">${titleText}</h2>
-            <p class="list-subtitle">${subtitleText}</p>
-          </div>
-          
-          <!-- Countdown Display -->
-          <div class="list-countdown">
-            <span class="list-countdown-value">${primaryValue}</span>
-            <span class="list-countdown-unit">${primaryUnit}</span>
-          </div>
+          ${this._renderEventyParts({
+            icon: hasHeaderIcon ? header_icon : undefined,
+            iconColor: header_icon_color || 'var(--primary-color, var(--primary-text-color))',
+            iconBackground: header_icon_background || 'rgba(var(--rgb-primary-color, 66, 133, 244), 0.15)',
+            title: titleText,
+            subtitle: subtitleText,
+            value: primaryValue,
+            unit: primaryUnit,
+          })}
         </div>
       </ha-card>
+    `;
+  }
+
+  /**
+   * The inside of an eventy card: icon, title and subtitle, and the one big
+   * number with its unit. The eventy card draws it once inside its ha-card;
+   * a list with row_style: eventy draws it once per row.
+   */
+  private _renderEventyParts(parts: {
+    icon?: string;
+    iconColor: string;
+    iconBackground: string;
+    title: string;
+    subtitle: string;
+    value: number | string;
+    unit: string;
+  }): TemplateResult {
+    return html`
+      ${parts.icon ? html`
+        <div 
+          class="list-icon" 
+          style="background: ${parts.iconBackground};"
+        >
+          <ha-icon 
+            icon="${parts.icon}"
+            style="color: ${parts.iconColor}"
+          ></ha-icon>
+        </div>
+      ` : ''}
+
+      <div class="list-title-section">
+        <h2 class="list-title">${parts.title}</h2>
+        <p class="list-subtitle">${parts.subtitle}</p>
+      </div>
+
+      <div class="list-countdown">
+        <span class="list-countdown-value">${parts.value}</span>
+        <span class="list-countdown-unit">${parts.unit}</span>
+      </div>
     `;
   }
 

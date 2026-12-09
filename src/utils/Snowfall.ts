@@ -126,7 +126,8 @@ export class Snowfall {
       sway: 6 + Math.random() * 10,
       phase: Math.random() * Math.PI * 2,
       crystal: Math.random() < CRYSTAL_SHARE ? Math.floor(Math.random() * SNOW_CRYSTALS.length) : -1,
-      size: 4 + Math.random() * 5,
+      // Scaled to the card: up to 9px on a tall card, about 5px on a short one.
+      size: Math.min(9, Math.max(4, this.h * 0.07)) * (0.5 + Math.random() * 0.5),
       angle: Math.random() * Math.PI * 2,
       spin: (Math.random() < 0.5 ? -1 : 1) * (1.1 + Math.random() * 0.5),
     };

@@ -749,6 +749,13 @@ function e(e,t,i,s){var o,r=arguments.length,a=r<3?t:null===s?s=Object.getOwnPro
         padding-right: 14px;
       }
 
+      /* The pill is shorter than the 42px ring that sets a default row's
+         height; holding the head to the ring's height keeps every row in a
+         list, pinned ring rows included, at the same height. */
+      .listy-row.is-pill .listy-row-head {
+        min-height: 42px;
+      }
+
       .listy-row-head {
         display: flex;
         align-items: center;
@@ -777,9 +784,22 @@ function e(e,t,i,s){var o,r=arguments.length,a=r<3?t:null===s?s=Object.getOwnPro
         padding: 0;
       }
 
+      /* In a list, the eventy body takes the list's measurements - the same
+         icon, inset, gap, text sizes and height as a default row - so the
+         looks can sit side by side. Only the big number stays eventy's own. */
       .listy-row.is-eventy .card-content-list {
         box-sizing: border-box;
         width: 100%;
+        padding: 12px 18px 12px 12px;
+        gap: 14px;
+        min-height: 66px; /* border-box: the 42px ring plus 12px above and below */
+        --list-icon-size: var(--listy-icon-size, 40px);
+        --list-title-size: 1.02rem;
+        --list-subtitle-size: 0.83rem;
+      }
+
+      .listy-row.is-eventy .list-title {
+        font-weight: 700;
       }
 
       .listy-row.is-eventy .listy-controls {

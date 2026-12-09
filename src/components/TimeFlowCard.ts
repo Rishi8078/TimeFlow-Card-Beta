@@ -6,6 +6,7 @@ import { TimerEntityService, TimerData } from '../services/Timer';
 import { DateParser } from '../utils/DateParser';
 import { ConfigValidator, ValidationResult, ValidationError } from '../utils/ConfigValidator';
 import { TemplateService } from '../services/TemplateService';
+import { TimerListService } from '../services/TimerList';
 import { CountdownService } from '../services/CountdownService';
 import { StyleManager } from '../utils/StyleManager';
 import { setupLocalize, LocalizeFunction } from '../utils/localize';
@@ -115,6 +116,8 @@ export class TimeFlowCardBeta extends LitElement {
 
   // Guards requestRecompute() so a burst of template results collapses into one pass.
   private _recomputePending: boolean = false;
+  // Timer list changes arrive over the websocket, not as a hass change.
+  private _onTimerListChange = (): void => this.requestRecompute();
 
   // Entities whose state this card's output depends on, rebuilt each pass, plus
   // an escape hatch for when that set cannot be known (a domain-wide or
@@ -1031,6 +1034,7 @@ export class TimeFlowCardBeta extends LitElement {
     super.connectedCallback();
     // Connect template service for WebSocket subscriptions
     this.templateService.connect();
+    TimerListService.listen(this._onTimerListChange);
     if (this._initialized) {
       this._startCountdownUpdates();
     }
@@ -1042,6 +1046,7 @@ export class TimeFlowCardBeta extends LitElement {
     this._stopCountdownUpdates();
     // Disconnect template service - saves cache and unsubscribes
     this.templateService.disconnect();
+    TimerListService.unlisten(this._onTimerListChange);
   }
 
   updated(changedProperties: Map<string | number | symbol, unknown>): void {

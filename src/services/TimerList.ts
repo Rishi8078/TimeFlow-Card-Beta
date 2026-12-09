@@ -38,6 +38,9 @@ interface ListSubscription {
   failedOn?: unknown;
 }
 
+/** The supported_features bits the row controls care about. */
+export const TIMER_LIST_FEATURE = { PAUSE: 2, CANCEL: 4, ADD_TIME: 8 } as const;
+
 const lists = new Map<string, ListSubscription>();
 const listeners = new Set<() => void>();
 

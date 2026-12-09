@@ -342,6 +342,7 @@ function discoverySection(caps: StyleCapabilities): FormSchema[] {
         { name: 'show_seconds', selector: { boolean: {} } },
         { name: 'compact_format', selector: { boolean: {} } },
         { name: 'show_count', selector: { boolean: {} } },
+        { name: 'timer_controls', selector: { boolean: {} } },
       ],
     },
     {

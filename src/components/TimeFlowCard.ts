@@ -46,14 +46,8 @@ const GRID_ROW_MAX = 50;
 const GRID_DOT_SIZE_DEFAULT = 10;
 const GRID_DOT_SIZE_MIN = 4;
 
-// How a listy row is drawn: the ring (default), the time pill, or the eventy or gridy body.
-type ListyLook = 'ring' | 'pill' | 'eventy' | 'gridy';
-
-// The gridy dot grid's fixed layout, shared by the gridy card and gridy rows.
-const GRIDY_COLUMNS = 20;
-const GRIDY_MIN_COLUMNS = 10;
-const GRIDY_ROWS = 5;
-const GRIDY_GAP = 6;
+// How a listy row is drawn: the ring (default), the time pill, or the eventy body.
+type ListyLook = 'ring' | 'pill' | 'eventy';
 
 // How far +/- moves a timer from a timer_controls row.
 const LISTY_CONTROL_STEP_SECONDS = 300;
@@ -909,23 +903,6 @@ export class TimeFlowCardBeta extends LitElement {
         opacity: 0.55;
       }
 
-      /* The gridy look, likewise, is the gridy card's own body in a row. */
-      .listy-row.is-gridy {
-        padding: 0;
-      }
-
-      .listy-row.is-gridy .card-content-gridy {
-        width: 100%;
-      }
-
-      .listy-row.is-gridy .listy-controls {
-        margin: 0 14px 14px;
-      }
-
-      .listy-row.paused.is-gridy .card-content-gridy {
-        opacity: 0.55;
-      }
-
       .listy-row-pill {
         flex-shrink: 0;
         padding: 5px 13px;
@@ -1645,7 +1622,7 @@ export class TimeFlowCardBeta extends LitElement {
       .map((row) => [
         row.key, row.kind, row.title, row.subtitle, Math.round(row.progress), row.state, row.icon,
         row.iconColor, row.iconBackground, row.background, row.textColor, row.ringColor,
-        pills ? row.remaining : '', row.primaryValue, row.primaryUnit, row.totalDurationMs,
+        pills ? row.remaining : '', row.primaryValue, row.primaryUnit,
         row.controls ? `${row.controls.pause}${row.controls.cancel}${row.controls.adjust}` : '',
       ].join('\u0001'))
       .join('\u0002');
@@ -1732,7 +1709,6 @@ export class TimeFlowCardBeta extends LitElement {
         title,
         subtitle,
         remaining: timer.remaining,
-        totalDurationMs: timer.duration * 1000,
         primaryValue: primary.value,
         primaryUnit: getLocalizedEventyLabel(primary.unit, primary.value, this._localize || undefined),
         controls: this._timerRowControls(timer),
@@ -1861,7 +1837,6 @@ export class TimeFlowCardBeta extends LitElement {
       let expired = false;
       let remainingMs = 0;
       let primary = { value: 0, unit: 'second' as Parameters<typeof getLocalizedEventyLabel>[0] };
-      let totalDurationMs = 0;
 
       try {
         await service.updateCountdown(entryConfig, this.hass);
@@ -1869,7 +1844,6 @@ export class TimeFlowCardBeta extends LitElement {
         remainingMs = service.getTimeRemaining().total;
         primary = service.getPrimaryDisplayUnit(entryConfig);
         progress = await service.calculateProgress(entryConfig, this.hass);
-        totalDurationMs = service.getTotalDurationMs();
         subtitle = entryConfig.subtitle || service.getSubtitle(
           entryConfig,
           this.hass,
@@ -1931,7 +1905,6 @@ export class TimeFlowCardBeta extends LitElement {
         subtitle,
         primaryValue: primary.value,
         primaryUnit: getLocalizedEventyLabel(primary.unit, primary.value, this._localize || undefined),
-        totalDurationMs,
         progress: Math.min(100, Math.max(0, progress)),
         state,
         icon,
@@ -2152,8 +2125,8 @@ export class TimeFlowCardBeta extends LitElement {
   private _renderListyRow(row: ListRow): TemplateResult {
     // The pill needs a time to show, so pinned date rows keep the ring.
     const rowStyle = this._resolvedConfig.row_style;
-    const look: ListyLook = rowStyle === 'eventy' || rowStyle === 'gridy'
-      ? rowStyle
+    const look: ListyLook = rowStyle === 'eventy'
+      ? 'eventy'
       : (rowStyle === 'pill' && row.remaining !== undefined ? 'pill' : 'ring');
     const controls = this._resolvedConfig.timer_controls ? row.controls : undefined;
     if (look !== 'ring' || controls) {
@@ -2217,7 +2190,7 @@ export class TimeFlowCardBeta extends LitElement {
     return html`
       <div
         class="listy-row has-head is-${look} ${row.state} ${this._expiredRowAnimation(row)} ${row.textColor ? 'has-text-color' : ''} ${expanded ? 'expanded' : ''}"
-        style="${(look === 'eventy' || look === 'gridy') && row.textColor ? `${rowStyles}; --timeflow-card-text-color: ${row.textColor}` : rowStyles}"
+        style="${look === 'eventy' && row.textColor ? `${rowStyles}; --timeflow-card-text-color: ${row.textColor}` : rowStyles}"
         @click=${controls ? this._swallow : nothing}
         @mousedown=${controls ? this._swallow : nothing}
         @touchstart=${controls ? this._swallow : nothing}
@@ -2239,16 +2212,7 @@ export class TimeFlowCardBeta extends LitElement {
             }
             : nothing}
         >
-          ${look === 'gridy'
-            ? html`<div class="card-content-gridy">${this._renderGridyParts({
-              title: row.title,
-              status: row.subtitle,
-              progress: row.progress,
-              color: row.ringColor || this._resolvedConfig.progress_color || this._resolvedConfig.text_color || 'var(--progress-color, #4caf50)',
-              totalDots: this._resolveGridDotCount(row.totalDurationMs ?? 0),
-              countUp: false,
-            })}</div>`
-            : look === 'eventy'
+          ${look === 'eventy'
             ? html`<div class="card-content-list">${this._renderEventyParts({
               icon: row.icon,
               iconColor: row.iconColor || 'var(--primary-color, var(--primary-text-color))',
@@ -2841,7 +2805,7 @@ export class TimeFlowCardBeta extends LitElement {
     return Math.min(Math.floor(rows), GRID_ROW_MAX);
   }
 
-  private _resolveGridDotCount(totalMs: number = this._totalDurationMs): number {
+  private _resolveGridDotCount(): number {
     const { grid_dots, grid_dot_unit } = this._resolvedConfig;
 
     // The visual editor hands back strings, so accept "14" as readily as 14.
@@ -2852,6 +2816,7 @@ export class TimeFlowCardBeta extends LitElement {
     }
     if (grid_dots !== 'auto') return 0;
 
+    const totalMs = this._totalDurationMs;
     if (!Number.isFinite(totalMs) || totalMs <= 0) return 0;
 
     const unit = grid_dot_unit && grid_dot_unit !== 'auto'
@@ -2882,7 +2847,13 @@ export class TimeFlowCardBeta extends LitElement {
     const mainProgressColor = progress_color || text_color || 'var(--progress-color, #4caf50)';
     const dimensionStyles = this.styleManager.generateCardDimensionStyles(width, height, aspect_ratio);
     const proportionalSizes = this.styleManager.calculateProportionalSizes(width, height, aspect_ratio);
+    const columns = 20;
+    const minColumns = 10;
+    const rows = 5;
+    const gap = 6;
+    const dotSize = this._resolveGridDotSize();
     const totalDots = this._resolveGridDotCount();
+    const gridRows = this._resolveGridRows();
 
     const cardStyles = [
       ...(cardBackground ? [`background: ${cardBackground}`, `--timeflow-card-background-color: ${cardBackground}`] : []),
@@ -2906,6 +2877,7 @@ export class TimeFlowCardBeta extends LitElement {
     const cardClasses = this._getCardClasses(expired_animation);
     const { configWithDefaults, shouldEnableActions } = this._getActionConfig();
     const displayProgress = invert_progress ? 100 - this._progress : this._progress;
+    const progressAriaLabel = `${mode === 'count_up' ? 'Elapsed' : 'Countdown'} progress: ${Math.round(displayProgress)}%`;
 
     return html`
       <ha-card
@@ -2916,59 +2888,32 @@ export class TimeFlowCardBeta extends LitElement {
         @action=${shouldEnableActions && this.hass ? createHandleAction(this.hass, configWithDefaults) : undefined}
       >
         <div class="card-content-gridy">
-          ${this._renderGridyParts({
-            title: titleText,
-            status: statusText,
-            progress: displayProgress,
-            color: mainProgressColor,
-            totalDots,
-            countUp: mode === 'count_up',
-          })}
+          <div class="gridy-header">
+            <div class="gridy-title-group">
+              <h2 class="gridy-title" aria-live="polite">${titleText}</h2>
+            </div>
+            <p class="gridy-status" aria-live="polite">${statusText}</p>
+          </div>
+
+          <div class="gridy-progress" role="group" aria-label="${mode === 'count_up' ? 'Elapsed Progress' : 'Countdown Progress'}">
+            <progress-grid-beta
+              .progress="${displayProgress}"
+              .color="${mainProgressColor}"
+              .bgStroke="${this._resolvedConfig.progress_bg_stroke || '#FFFFFF1A'}"
+              .bgOpacity="${this._resolvedConfig.progress_bg_opacity ?? null}"
+              .fullWidth="${true}"
+              .minColumns="${minColumns}"
+              .rows="${rows}"
+              .columns="${columns}"
+              .totalDots="${totalDots}"
+              .fixedRows="${gridRows}"
+              .dotSize="${dotSize}"
+              .gap="${gap}"
+              aria-label="${progressAriaLabel}"
+            ></progress-grid-beta>
+          </div>
         </div>
       </ha-card>
-    `;
-  }
-
-  /**
-   * The inside of a gridy card: title and status, then the dot grid. The gridy
-   * card draws it once inside its ha-card; a list with row_style: gridy draws
-   * it once per row. Dot size, rows and the track come from the card's config
-   * in both cases.
-   */
-  private _renderGridyParts(parts: {
-    title: string;
-    status: string;
-    progress: number;
-    color: string;
-    totalDots: number;
-    countUp: boolean;
-  }): TemplateResult {
-    const progressAriaLabel = `${parts.countUp ? 'Elapsed' : 'Countdown'} progress: ${Math.round(parts.progress)}%`;
-    return html`
-      <div class="gridy-header">
-        <div class="gridy-title-group">
-          <h2 class="gridy-title" aria-live="polite">${parts.title}</h2>
-        </div>
-        <p class="gridy-status" aria-live="polite">${parts.status}</p>
-      </div>
-
-      <div class="gridy-progress" role="group" aria-label="${parts.countUp ? 'Elapsed Progress' : 'Countdown Progress'}">
-        <progress-grid-beta
-          .progress="${parts.progress}"
-          .color="${parts.color}"
-          .bgStroke="${this._resolvedConfig.progress_bg_stroke || '#FFFFFF1A'}"
-          .bgOpacity="${this._resolvedConfig.progress_bg_opacity ?? null}"
-          .fullWidth="${true}"
-          .minColumns="${GRIDY_MIN_COLUMNS}"
-          .rows="${GRIDY_ROWS}"
-          .columns="${GRIDY_COLUMNS}"
-          .totalDots="${parts.totalDots}"
-          .fixedRows="${this._resolveGridRows()}"
-          .dotSize="${this._resolveGridDotSize()}"
-          .gap="${GRIDY_GAP}"
-          aria-label="${progressAriaLabel}"
-        ></progress-grid-beta>
-      </div>
     `;
   }
 

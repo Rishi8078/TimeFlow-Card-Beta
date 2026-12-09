@@ -166,7 +166,6 @@ export interface ListRow {
   controls?: ListRowControls; // Set only on rows whose timer the card can act on
   primaryValue?: number;     // The one big number the eventy look shows ("12")
   primaryUnit?: string;      // Its localized unit ("DAYS")
-  totalDurationMs?: number;  // The span the row's progress measures, for grid_dots: auto in the gridy look
 }
 
 /**
@@ -207,7 +206,7 @@ export interface CardConfig {
   // Multi-timer list ('listy' style)
   max_timers?: number;            // Timer rows to draw before the list is truncated (default 5)
   show_count?: boolean;           // Row-count badge in the list header (default true)
-  row_style?: 'default' | 'pill' | 'eventy' | 'gridy'; // How each row is drawn: 'default' = progress ring, 'pill' = time in a pill with left-aligned text, 'eventy' = the eventy card's big number and unit, 'gridy' = the gridy card's dot grid
+  row_style?: 'default' | 'pill' | 'eventy'; // How each row is drawn: 'default' = progress ring, 'pill' = time in a pill with left-aligned text, 'eventy' = the eventy card's big number and unit
   timer_controls?: boolean;       // Tapping a timer row opens +5 min, -5 min, pause and cancel where the timer allows it (default false)
   expired_row_animation?: 'none' | 'swing' | 'pulse' | 'shake' | 'hop'; // How a finished row asks to be noticed (default none)
   countdowns?: ListEntryConfig[]; // Countdown entries pinned to the list, alongside any discovered timers
